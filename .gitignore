@@ -1,0 +1,20 @@
+# Ignore files by default. Allow project sources and blank templates.
+*
+!*/
+!*.py
+!*.md
+!*.sh
+!*.service
+!*.timer
+!/.gitignore
+!/.github/workflows/tests.yml
+!/requirements.txt
+!/config.example.json
+!/client.example.json
+!/LICENSE
+!/bin/shelf2pocket-link
+
+__pycache__/
+.venv/
+.env*
+state/

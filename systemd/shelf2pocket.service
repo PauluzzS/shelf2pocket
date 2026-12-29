@@ -1,0 +1,19 @@
+[Unit]
+Description=Shelf2Pocket EPUB upload to PocketBook Cloud
+ConditionPathExists=/var/lib/shelf2pocket/session.json
+RequiresMountsFor=/srv/books
+After=network-online.target
+[Service]
+Type=oneshot
+User=shelf2pocket
+Group=shelf2pocket
+UMask=0077
+ExecStart=/usr/bin/python3 -B /usr/local/lib/shelf2pocket/sync.py run
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/shelf2pocket
+ReadOnlyPaths=/srv/books
+TimeoutStartSec=45min
+Nice=10

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec sudo -u shelf2pocket /usr/bin/python3 -B /usr/local/lib/shelf2pocket/sync.py login

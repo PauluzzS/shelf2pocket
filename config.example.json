@@ -1,0 +1,5 @@
+{
+  "books": "/srv/books",
+  "exclude_directories": ["Excluded"],
+  "exclude_keys": []
+}
