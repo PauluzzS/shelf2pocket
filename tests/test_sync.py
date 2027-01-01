@@ -2,10 +2,13 @@
 
 import base64, hashlib, json, os, sys, tempfile, time, unittest, zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-import selection as sel
+# Use the default configuration even on hosts with a live installation.
+_exists = Path.exists
+with patch.object(Path, "exists", lambda p: str(p) != "/etc/shelf2pocket/config.json" and _exists(p)):
+    import selection as sel
 import sync as s
 
 
@@ -116,6 +119,43 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(s.plan([b], [], {}), [b])
         with patch.object(s, "EXCLUDED_KEYS", {b["key"]}):
             self.assertEqual(s.plan([b], [], {}), [])
+
+    def test_renewal_uses_previous_bearer_and_rotates_session(self):
+        expired = dict(id="7", access="old", refresh="previous", until=0)
+        s.save(s.TOKEN, expired)
+
+        def response(data):
+            reply = Mock(status_code=200)
+            reply.json.return_value = data
+            return reply
+
+        renewed = dict(access_token="new", refresh_token="next", expires_in=3600)
+        replies = [response(renewed), response({"user_id": 7}), response({"items": []})]
+        with patch.object(s.session, "request", side_effect=replies) as request:
+            s.run_locked("plan")
+
+        renew, user, books = request.call_args_list
+        self.assertEqual(renew.args, ("POST", s.BASE + "auth/renew-token"))
+        self.assertEqual(renew.kwargs["headers"].get("Authorization"), "Bearer old")
+        self.assertEqual(
+            renew.kwargs["json"],
+            {"grant_type": "refresh_token", "refresh_token": "previous"},
+        )
+        for call, route in [(user, "user"), (books, "books")]:
+            self.assertEqual(call.args, ("GET", s.BASE + route))
+            self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer new")
+        saved = json.loads(s.TOKEN.read_text())
+        self.assertEqual((saved["id"], saved["access"], saved["refresh"]), ("7", "new", "next"))
+        self.assertGreater(saved["until"], time.time())
+
+    def test_rejected_renewal_preserves_session(self):
+        expired = dict(id="7", access="old", refresh="previous", until=0)
+        s.save(s.TOKEN, expired)
+        with patch.object(s.session, "request", return_value=Mock(status_code=401)) as request:
+            with self.assertRaisesRegex(ValueError, "^PocketBook HTTP 401 auth$"):
+                s.run_locked("run")
+        request.assert_called_once()
+        self.assertEqual(json.loads(s.TOKEN.read_text()), expired)
 
     def test_upload_and_repeat(self):
         self.book()

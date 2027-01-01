@@ -187,6 +187,8 @@ def run_locked(mode):
                 call(
                     "POST",
                     "auth/renew-token",
+                    # PocketBook also requires the previous bearer token on renewal.
+                    token=r["access"],
                     json=dict(grant_type="refresh_token", refresh_token=r["refresh"]),
                 )
             ),
